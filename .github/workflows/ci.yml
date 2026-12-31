@@ -1,0 +1,86 @@
+name: "Commodities DW CI (Pytest + PostgreSQL + dbt)"
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  el-and-dbt-ci:
+    name: "EL Unit Tests & End-to-End dbt Build/Test on PostgreSQL 15"
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: commodities_dw
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DB_HOST_PROD: localhost
+      DB_PORT_PROD: "5432"
+      DB_NAME_PROD: commodities_dw
+      DB_USER_PROD: postgres
+      DB_PASS_PROD: postgres
+      TEST_DATABASE_URL: postgresql+psycopg2://postgres:postgres@localhost:5432/commodities_dw
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install pandas sqlalchemy psycopg2-binary python-dotenv yfinance pytest pytest-cov dbt-core dbt-postgres
+
+      - name: Run Python EL Unit & Idempotency Tests
+        run: |
+          PYTHONPATH=. pytest -v --cov=src --cov-report=term-missing tests/test_extract_load.py
+
+      - name: Seed Synthetic Raw Market Quotes into PostgreSQL
+        run: |
+          PYTHONPATH=. python -c '
+          import pandas as pd
+          from src.extract_load import load_raw_data_to_postgres
+
+          dates = pd.date_range("2023-01-01", "2024-10-31", freq="B")
+          frames = []
+          base_prices = {"CL=F": 75.0, "GC=F": 1950.0, "SI=F": 24.0}
+          for sym, base in base_prices.items():
+              df = pd.DataFrame({
+                  "Date": dates,
+                  "Open": [base + (i % 15) * 0.4 for i in range(len(dates))],
+                  "High": [base + (i % 15) * 0.4 + 1.2 for i in range(len(dates))],
+                  "Low": [base + (i % 15) * 0.4 - 1.0 for i in range(len(dates))],
+                  "Close": [base + (i % 15) * 0.4 + 0.5 for i in range(len(dates))],
+                  "Volume": [50000 + (i % 10) * 5000 for i in range(len(dates))],
+                  "symbol": sym,
+              })
+              frames.append(df)
+          load_raw_data_to_postgres(pd.concat(frames, ignore_index=True), table_name="commodities")
+          '
+
+      - name: Run End-to-End dbt Seed, Run & Data Quality Tests
+        working-directory: dw_workshop
+        run: |
+          cp profiles.yml.example profiles.yml
+          export DBT_PROFILES_DIR=.
+          dbt debug
+          dbt seed
+          dbt run
+          dbt test

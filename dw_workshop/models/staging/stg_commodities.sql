@@ -26,7 +26,7 @@ cleaned as (
         round(cast(close_price as numeric), 4) as close_price,
         coalesce(cast(volume as bigint), 0) as trade_volume
     from raw_source
-    where "Close" is not null
+    where close_price is not null
 )
 
 select * from cleaned

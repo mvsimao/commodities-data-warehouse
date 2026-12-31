@@ -1,5 +1,6 @@
 # Commodities Data Warehouse & Analytics Platform
 
+[![CI](https://github.com/mvsimao/commodities-data-warehouse/actions/workflows/ci.yml/badge.svg)](https://github.com/mvsimao/commodities-data-warehouse/actions/workflows/ci.yml)
 [![Python](https://img.shields.io/badge/Python-3.11+-blue.svg)](https://www.python.org/)
 [![dbt-core](https://img.shields.io/badge/dbt-1.7+-orange.svg)](https://www.getdbt.com/)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-15-336791.svg)](https://www.postgresql.org/)

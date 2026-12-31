@@ -9,8 +9,10 @@ sources:
         description: "Raw historical commodity market quotes ingested from Yahoo Finance."
         columns:
           - name: Date
+            quote: true
             description: "Market trading date timestamp."
           - name: Close
+            quote: true
             description: "Trading session closing price."
             tests:
               - not_null
